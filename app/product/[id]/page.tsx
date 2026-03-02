@@ -1,445 +1,341 @@
 "use client"
 
-import { useState } from "react"
-import { ArrowLeft, Star, Heart, Share2, ShoppingCart, Truck, RotateCcw, Award } from "lucide-react"
+import { useState, useRef } from "react"
+import { useParams } from "next/navigation"
+import { ArrowLeft, Clock, Shield, Users, TrendingUp, MapPin, ChevronLeft, ChevronRight } from "lucide-react"
+import Link from "next/link"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Progress } from "@/components/ui/progress"
+import { Input } from "@/components/ui/input"
+import { Card, CardContent } from "@/components/ui/card"
+import { AuctiBidLogo } from "@/components/AuctiBidLogo"
+import { products, Product } from "@/lib/data"
+import { LotCard, useCountdown, TrustBadge } from "@/components/LotCard"
+import { useLiveBid } from "@/hooks/useLiveBid"
 
-// Mock product data
-const product = {
-  id: 1,
-  name: "Wireless Bluetooth Headphones - Premium Sound Quality",
-  price: 79.99,
-  originalPrice: 99.99,
-  images: [
-    "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=600&h=600&fit=crop",
-    "https://images.unsplash.com/photo-1484704849700-f032a568e944?w=600&h=600&fit=crop",
-    "https://images.unsplash.com/photo-1487215078519-e21cc028cb29?w=600&h=600&fit=crop",
-    "https://images.unsplash.com/photo-1546435770-a3e426bf472b?w=600&h=600&fit=crop",
-  ],
-  rating: 4.5,
-  totalReviews: 1247,
-  seller: {
-    name: "TechGear Pro",
-    rating: 4.7,
-    totalSales: 15420,
-  },
-  trustScore: 92,
-  inStock: true,
-  features: [
-    "Active Noise Cancellation",
-    "30-hour battery life",
-    "Quick charge: 5 min = 3 hours",
-    "Premium leather comfort",
-    "Bluetooth 5.0 connectivity",
-  ],
-  description:
-    "Experience premium audio quality with our wireless Bluetooth headphones. Featuring advanced noise cancellation technology and exceptional battery life, these headphones are perfect for music lovers and professionals alike.",
-  specifications: {
-    Brand: "TechGear Pro",
-    Model: "TG-WH500",
-    Connectivity: "Bluetooth 5.0",
-    "Battery Life": "30 hours",
-    "Charging Time": "2 hours",
-    Weight: "250g",
-    Warranty: "2 years",
-  },
+interface Bid {
+  id: number | string
+  user: string
+  amount: number
+  time: string
+  isHighest?: boolean
 }
 
-const reviews = [
-  {
-    id: 1,
-    user: "Sarah M.",
-    avatar: "https://images.unsplash.com/photo-1494790108755-2616b612b786?w=100&h=100&fit=crop&crop=face",
-    rating: 5,
-    date: "2024-01-15",
-    verified: true,
-    trustScore: 95,
-    title: "Excellent sound quality!",
-    content:
-      "These headphones exceeded my expectations. The noise cancellation is fantastic and the battery life is exactly as advertised. Highly recommend!",
-    helpful: 23,
-  },
-  {
-    id: 2,
-    user: "Mike R.",
-    avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100&h=100&fit=crop&crop=face",
-    rating: 4,
-    date: "2024-01-10",
-    verified: true,
-    trustScore: 87,
-    title: "Great value for money",
-    content:
-      "Good headphones for the price. Comfortable to wear for long periods. The only minor issue is that the touch controls can be a bit sensitive.",
-    helpful: 18,
-  },
-  {
-    id: 3,
-    user: "Jennifer L.",
-    avatar: "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=100&h=100&fit=crop&crop=face",
-    rating: 5,
-    date: "2024-01-08",
-    verified: true,
-    trustScore: 92,
-    title: "Perfect for work calls",
-    content:
-      "I use these for video calls all day and the microphone quality is excellent. Colleagues say I sound very clear.",
-    helpful: 15,
-  },
+const seedBids = (basePrice: number): Bid[] => [
+  { id: 1, user: "Buyer_***182", amount: +(basePrice - 5).toFixed(2), time: "8 mins ago" },
+  { id: 2, user: "WholePro_***44", amount: +(basePrice - 15).toFixed(2), time: "22 mins ago" },
+  { id: 3, user: "LiqTrader", amount: +(basePrice - 28).toFixed(2), time: "1h 14m ago" },
 ]
 
-function TrustBadge({ score }: { score: number }) {
-  const getScoreData = (score: number) => {
-    if (score >= 90)
-      return {
-        color: "bg-emerald-50 border-emerald-200 text-emerald-800",
-        icon: "🛡️",
-        label: "Excellent",
-        barColor: "bg-emerald-500",
-      }
-    if (score >= 80)
-      return {
-        color: "bg-blue-50 border-blue-200 text-blue-800",
-        icon: "✅",
-        label: "Very Good",
-        barColor: "bg-blue-500",
-      }
-    if (score >= 70)
-      return {
-        color: "bg-amber-50 border-amber-200 text-amber-800",
-        icon: "⚠️",
-        label: "Good",
-        barColor: "bg-amber-500",
-      }
-    return {
-      color: "bg-red-50 border-red-200 text-red-800",
-      icon: "❌",
-      label: "Poor",
-      barColor: "bg-red-500",
-    }
-  }
-
-  const scoreData = getScoreData(score)
-
-  return (
-    <div className={`inline-flex items-center gap-3 px-4 py-2 rounded-xl border ${scoreData.color}`}>
-      <span className="text-lg">{scoreData.icon}</span>
-      <div className="flex flex-col">
-        <div className="flex items-center gap-2">
-          <span className="text-sm font-medium">Trust Score</span>
-          <span className="text-lg font-bold">{score}%</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="w-16 h-2 bg-gray-200 rounded-full overflow-hidden">
-            <div
-              className={`h-full ${scoreData.barColor} transition-all duration-300`}
-              style={{ width: `${score}%` }}
-            />
-          </div>
-          <span className="text-xs opacity-75">{scoreData.label}</span>
-        </div>
-      </div>
-    </div>
-  )
+const fallbackProduct: Product = {
+  id: 0,
+  lotRef: "#0000",
+  name: "Wholesale Auction Lot",
+  description: "Full description for this lot will be shown here when data is loaded.",
+  currentBid: 99.00,
+  unitPrice: 1.00,
+  units: 100,
+  unitLabel: "unit",
+  image: "https://images.unsplash.com/photo-1553413077-190dd305871c?w=800&h=600&fit=crop",
+  rating: 4.5,
+  reviews: 32,
+  seller: "Verified Seller",
+  location: "Europe",
+  countryFlag: "",
+  trustScore: 90,
+  category: "Wholesale Liquidations",
+  endsAt: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+  totalBids: 10,
 }
 
-export default function ProductDetailPage() {
-  const [selectedImage, setSelectedImage] = useState(0)
-  const [quantity, setQuantity] = useState(1)
+export default function ProductPage() {
+  const params = useParams()
+  const productId = Number(params.id)
+  const product: Product = products.find((p) => p.id === productId) ?? fallbackProduct
+
+  const { currentBid: liveBid, bidError, placeBid } = useLiveBid(product.id, product.currentBid)
+  const [userBid, setUserBid] = useState(+(product.currentBid + 5).toFixed(2))
+  const { display, urgent } = useCountdown(product.endsAt)
+
+  const bids = seedBids(liveBid)
+
+  const handleBidSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    placeBid(userBid)
+    // Update input box to suggest next increment purely for UI convenience
+    setUserBid(+(userBid + 5).toFixed(2))
+  }
+
+  const unitCount = product.units
+  const liveUnitPrice = (liveBid / unitCount).toFixed(2)
+
+  // Find related products (same category, exclude current)
+  const relatedBase = products
+    .filter(p => p.category === product.category && p.id !== product.id)
+
+  // If not enough in category, fill from other lots
+  const relatedProducts = relatedBase.length >= 4
+    ? relatedBase.slice(0, 6)
+    : [
+      ...relatedBase,
+      ...products.filter(p => p.id !== product.id && !relatedBase.find(r => r.id === p.id))
+    ].slice(0, 6)
+
+  const [carouselIndex, setCarouselIndex] = useState(0)
+  const visibleCount = 4
+  const canPrev = carouselIndex > 0
+  const canNext = carouselIndex + visibleCount < relatedProducts.length
+  const visibleProducts = relatedProducts.slice(carouselIndex, carouselIndex + visibleCount)
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Navigation */}
-      <header className="bg-white border-b sticky top-0 z-50">
-        <div className="container mx-auto px-4 py-3">
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" size="sm">
-              <ArrowLeft className="w-4 h-4 mr-2" />
-              Back to Results
-            </Button>
-            <div className="text-sm text-gray-600">Electronics &gt; Audio &gt; Headphones &gt; Wireless</div>
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-gray-100 flex flex-col">
+      {/* Header */}
+      <header className="bg-slate-900 text-white sticky top-0 z-50 border-b border-slate-800">
+        <div className="container mx-auto px-4">
+          <div className="flex items-center justify-between h-16">
+            <Link href="/" className="flex items-center h-12">
+              <AuctiBidLogo className="h-full w-auto" color="white" />
+            </Link>
+            <div className="flex items-center gap-1.5 text-xs font-bold tracking-widest border border-red-600 text-red-400 px-3 py-1 rounded-full">
+              <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
+              LIVE AUCTION
+            </div>
           </div>
         </div>
       </header>
 
-      <div className="container mx-auto px-4 py-6">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-          {/* Product Images */}
-          <div className="space-y-4">
-            <div className="aspect-square bg-white rounded-lg p-4">
-              <img
-                src={product.images[selectedImage] || "/placeholder.svg"}
-                alt={product.name}
-                className="w-full h-full object-cover rounded-md"
-              />
-            </div>
-            <div className="grid grid-cols-4 gap-2">
-              {product.images.map((image, index) => (
-                <button
-                  key={index}
-                  onClick={() => setSelectedImage(index)}
-                  className={`aspect-square bg-white rounded-md p-2 border-2 ${
-                    selectedImage === index ? "border-blue-500" : "border-gray-200"
-                  }`}
-                >
-                  <img src={image || "/placeholder.svg"} alt="" className="w-full h-full object-cover rounded" />
-                </button>
-              ))}
-            </div>
-          </div>
+      <main className="flex-1 container mx-auto px-4 py-8">
+        <Link href="/" className="inline-flex items-center text-xs text-slate-400 hover:text-slate-700 mb-6 transition-colors gap-1.5 font-medium tracking-wide uppercase">
+          <ArrowLeft className="w-3.5 h-3.5" />
+          Back to Live Lots
+        </Link>
 
-          {/* Product Info */}
-          <div className="space-y-6">
-            <div>
-              <h1 className="text-2xl font-bold mb-2">{product.name}</h1>
-              <div className="flex items-center gap-4 mb-4">
-                <div className="flex items-center">
-                  {[...Array(5)].map((_, i) => (
-                    <Star
-                      key={i}
-                      className={`w-5 h-5 ${i < Math.floor(product.rating) ? "text-yellow-400 fill-current" : "text-gray-300"}`}
-                    />
-                  ))}
-                  <span className="ml-2 text-sm text-gray-600">
-                    {product.rating} ({product.totalReviews} reviews)
-                  </span>
+        {/* --- Main Product Section --- */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 mb-16">
+          {/* Left: Image + Description */}
+          <div className="space-y-5">
+            <div className="bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 relative">
+              <div className="relative">
+                <img
+                  src={product.image}
+                  alt={product.name}
+                  className="w-full aspect-video object-cover"
+                />
+                <div className="absolute top-4 left-4 flex items-center gap-1.5 bg-black/75 text-white text-[10px] font-bold px-2.5 py-1.5 rounded-full tracking-wider">
+                  <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" />
+                  LIVE
+                </div>
+                <div className={`absolute top-4 right-4 flex items-center gap-1.5 text-xs font-mono font-bold px-3 py-1.5 rounded-lg ${urgent ? "bg-red-600 text-white" : "bg-slate-900/85 text-white"}`}>
+                  <Clock className="w-3.5 h-3.5" />
+                  {display}
                 </div>
               </div>
             </div>
 
-            {/* Trust Score - make it more prominent */}
-            <div className="mb-6">
-              <TrustBadge score={product.trustScore} />
-            </div>
+            <Card className="border-slate-200 shadow-sm">
+              <CardContent className="p-6">
+                <h3 className="text-sm font-bold text-slate-900 mb-3 tracking-tight">Lot Description</h3>
+                <p className="text-slate-500 leading-relaxed text-sm">{product.description}</p>
 
-            {/* Price */}
-            <div className="flex items-center gap-4">
-              <span className="text-3xl font-bold text-red-600">${product.price}</span>
-              {product.originalPrice && (
-                <span className="text-lg text-gray-500 line-through">${product.originalPrice}</span>
-              )}
-              {product.originalPrice && (
-                <Badge className="bg-red-500 text-white">
-                  Save ${(product.originalPrice - product.price).toFixed(2)}
-                </Badge>
-              )}
-            </div>
-
-            {/* Seller Info */}
-            <Card>
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="font-medium">Sold by {product.seller.name}</div>
-                    <div className="text-sm text-gray-600">
-                      {product.seller.totalSales.toLocaleString()} sales • {product.seller.rating}★ rating
+                <div className="mt-5 pt-4 border-t border-slate-100 grid grid-cols-2 gap-3 text-sm">
+                  <div className="bg-slate-50 rounded-lg p-3">
+                    <div className="text-[10px] text-slate-400 uppercase tracking-widest mb-1">Quantity</div>
+                    <div className="font-bold text-slate-800 text-sm">{product.units.toLocaleString()} {product.unitLabel}s</div>
+                  </div>
+                  <div className="bg-slate-50 rounded-lg p-3">
+                    <div className="text-[10px] text-slate-400 uppercase tracking-widest mb-1">Category</div>
+                    <div className="font-bold text-slate-800 text-sm">{product.category}</div>
+                  </div>
+                  <div className="bg-slate-50 rounded-lg p-3 col-span-2">
+                    <div className="text-[10px] text-slate-400 uppercase tracking-widest mb-1">Location</div>
+                    <div className="font-bold text-slate-800 text-sm flex items-center gap-2">
+                      <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                      {product.location}
                     </div>
                   </div>
-                  <Button variant="outline" size="sm">
-                    View Store
-                  </Button>
                 </div>
               </CardContent>
             </Card>
+          </div>
 
-            {/* Key Features */}
+          {/* Right: Bidding Interface */}
+          <div className="space-y-5">
+            {/* Title */}
             <div>
-              <h3 className="font-semibold mb-3">Key Features</h3>
-              <ul className="space-y-2">
-                {product.features.map((feature, index) => (
-                  <li key={index} className="flex items-center text-sm">
-                    <div className="w-2 h-2 bg-green-500 rounded-full mr-3"></div>
-                    {feature}
-                  </li>
-                ))}
-              </ul>
+              <div className="flex items-center gap-2 mb-2">
+                <span className="font-mono text-[10px] text-slate-400 border border-slate-200 px-2 py-0.5 rounded">Lot {product.lotRef}</span>
+                <span className="text-[10px] text-slate-400 border border-slate-200 px-2 py-0.5 rounded">{product.category}</span>
+              </div>
+              <h1 className="text-2xl font-black text-slate-900 leading-tight mb-3 tracking-tight">{product.name}</h1>
+              <div className="flex items-center gap-2 text-xs text-slate-400">
+                <Shield className="w-3.5 h-3.5 text-slate-400" />
+                <span>Seller: <span className="font-semibold text-slate-700">{product.seller}</span></span>
+                <span>·</span>
+                <span>Trust Score: <span className="font-bold text-slate-700">{product.trustScore}%</span></span>
+              </div>
             </div>
 
-            {/* Purchase Options */}
-            <div className="space-y-4 p-4 bg-white rounded-lg border">
-              <div className="flex items-center gap-4">
-                <label className="text-sm font-medium">Quantity:</label>
-                <select
-                  value={quantity}
-                  onChange={(e) => setQuantity(Number(e.target.value))}
-                  className="border rounded px-3 py-1"
-                >
-                  {[...Array(10)].map((_, i) => (
-                    <option key={i} value={i + 1}>
-                      {i + 1}
-                    </option>
+            {/* Auction Status card */}
+            <Card className="overflow-hidden border-slate-200 shadow-sm">
+              {/* Timer bar */}
+              <div className={`px-5 py-3 flex items-center justify-between ${urgent ? "bg-red-600" : "bg-slate-900"} text-white`}>
+                <div className="flex items-center gap-2 text-xs font-semibold tracking-wide">
+                  <Clock className="w-3.5 h-3.5" />
+                  Time Remaining
+                </div>
+                <span className="font-mono text-lg font-black tracking-wider">{display}</span>
+              </div>
+
+              <CardContent className="p-5 bg-white">
+                <div className="flex justify-between items-end mb-5">
+                  <div>
+                    <p className="text-[10px] text-slate-400 uppercase tracking-widest font-medium mb-1">Current Bid</p>
+                    <div className="text-4xl font-black text-slate-900 transition-colors animate-pulse-once">€{liveBid.toFixed(2)}</div>
+                    <div className="text-xs font-semibold text-amber-600 mt-1">
+                      €{liveUnitPrice} / {product.unitLabel} &nbsp;·&nbsp; {product.units} {product.unitLabel}s
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-[10px] text-slate-400 mb-1 uppercase tracking-widest">Total Bids</div>
+                    <div className="inline-flex items-center gap-1.5 bg-slate-100 rounded-md px-3 py-1.5 font-bold text-slate-700 text-sm">
+                      <TrendingUp className="w-3.5 h-3.5 text-slate-400" />
+                      {product.totalBids + (liveBid > product.currentBid ? 1 : 0)}
+                    </div>
+                  </div>
+                </div>
+
+                <form onSubmit={handleBidSubmit} className="space-y-3">
+                  <div>
+                    <label htmlFor="bid-amount" className="block text-[10px] font-semibold text-slate-500 mb-2 uppercase tracking-widest">
+                      Your Bid — Min. €{(liveBid + 5).toFixed(2)}
+                    </label>
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-sm">€</span>
+                      <Input
+                        id="bid-amount"
+                        type="number"
+                        min={liveBid + 5}
+                        step="1"
+                        value={userBid || ""}
+                        onChange={(e) => setUserBid(Number(e.target.value))}
+                        className="pl-8 text-lg py-6 font-mono font-bold border-slate-200 focus:border-slate-400"
+                      />
+                    </div>
+                  </div>
+                  <Button type="submit" className="w-full bg-[#FFBF00] hover:bg-[#E6AC00] text-black font-black text-base py-6 shadow-none transition-colors rounded-lg tracking-wide">
+                    Confirm Bid — €{Number(userBid || 0).toFixed(2)}
+                  </Button>
+
+                  {bidError && (
+                    <div className="bg-red-50 text-red-600 border border-red-200 rounded-lg p-3 text-xs font-medium text-center">
+                      {bidError}
+                    </div>
+                  )}
+
+                  <p className="text-center text-[10px] text-slate-400">Funds held in escrow until delivery confirmed.</p>
+                </form>
+              </CardContent>
+            </Card>
+
+            {/* Trust block */}
+            <div className="bg-slate-900 border border-slate-700 rounded-xl p-4 flex items-start gap-3">
+              <div className="bg-slate-700 p-2 rounded-lg shrink-0">
+                <Shield className="w-4 h-4 text-[#FFBF00]" />
+              </div>
+              <div>
+                <h4 className="font-bold text-white text-sm mb-1 tracking-tight">AuctiBid Buyer Protection</h4>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  This seller holds a verified AI Trust Score of <strong className="text-slate-200">{product.trustScore}%</strong>. Your payment is held securely in escrow until you confirm receipt matching the lot description.
+                </p>
+              </div>
+            </div>
+
+            {/* Bid History */}
+            <Card className="border-slate-200 shadow-sm">
+              <CardContent className="p-5">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="font-bold text-slate-900 text-sm tracking-tight">Bid Activity</h3>
+                  <div className="flex items-center gap-1 text-[10px] text-slate-400">
+                    <Users className="w-3 h-3" />
+                    {bids.length + 1} participants
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  {[
+                    { id: "live", user: "You (pending)", amount: liveBid, time: "Just now", isHighest: true },
+                    ...bids,
+                  ].map((bid) => (
+                    <div
+                      key={bid.id}
+                      className={`flex justify-between items-center px-3 py-2.5 rounded-lg border ${bid.isHighest ? "bg-amber-50 border-amber-200" : "bg-slate-50 border-transparent"}`}
+                    >
+                      <div className="flex flex-col">
+                        <span className={`font-semibold text-xs ${bid.isHighest ? "text-amber-800" : "text-slate-600"}`}>{bid.user}</span>
+                        <span className="text-[10px] text-slate-400">{bid.time}</span>
+                      </div>
+                      <span className={`font-black text-sm ${bid.isHighest ? "text-amber-700" : "text-slate-800"}`}>
+                        €{bid.amount.toFixed(2)}
+                      </span>
+                    </div>
                   ))}
-                </select>
-              </div>
-
-              <div className="space-y-3">
-                <Button className="w-full bg-yellow-400 hover:bg-yellow-500 text-black text-lg py-3">
-                  <ShoppingCart className="w-5 h-5 mr-2" />
-                  Add to Cart
-                </Button>
-                <Button className="w-full bg-orange-500 hover:bg-orange-600 text-white text-lg py-3">Buy Now</Button>
-              </div>
-
-              <div className="flex gap-2">
-                <Button variant="outline" size="sm" className="flex-1">
-                  <Heart className="w-4 h-4 mr-2" />
-                  Save
-                </Button>
-                <Button variant="outline" size="sm" className="flex-1">
-                  <Share2 className="w-4 h-4 mr-2" />
-                  Share
-                </Button>
-              </div>
-            </div>
-
-            {/* Delivery Info */}
-            <div className="space-y-3 text-sm">
-              <div className="flex items-center gap-2">
-                <Truck className="w-4 h-4 text-green-600" />
-                <span>Free delivery by Thursday, Jan 25</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <RotateCcw className="w-4 h-4 text-blue-600" />
-                <span>Free returns within 30 days</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Award className="w-4 h-4 text-purple-600" />
-                <span>2-year manufacturer warranty</span>
-              </div>
-            </div>
+                </div>
+              </CardContent>
+            </Card>
           </div>
         </div>
 
-        {/* Product Details Tabs */}
-        <Tabs defaultValue="description" className="w-full">
-          <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="description">Description</TabsTrigger>
-            <TabsTrigger value="specifications">Specifications</TabsTrigger>
-            <TabsTrigger value="reviews">Reviews ({product.totalReviews})</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="description" className="mt-6">
-            <Card>
-              <CardContent className="p-6">
-                <p className="text-gray-700 leading-relaxed">{product.description}</p>
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="specifications" className="mt-6">
-            <Card>
-              <CardContent className="p-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {Object.entries(product.specifications).map(([key, value]) => (
-                    <div key={key} className="flex justify-between py-2 border-b border-gray-100">
-                      <span className="font-medium">{key}</span>
-                      <span className="text-gray-600">{value}</span>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="reviews" className="mt-6">
-            <div className="space-y-6">
-              {/* Review Summary */}
-              <Card>
-                <CardHeader>
-                  <CardTitle>Customer Reviews</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div className="text-center">
-                      <div className="text-4xl font-bold mb-2">{product.rating}</div>
-                      <div className="flex justify-center mb-2">
-                        {[...Array(5)].map((_, i) => (
-                          <Star
-                            key={i}
-                            className={`w-5 h-5 ${i < Math.floor(product.rating) ? "text-yellow-400 fill-current" : "text-gray-300"}`}
-                          />
-                        ))}
-                      </div>
-                      <div className="text-sm text-gray-600">{product.totalReviews} total reviews</div>
-                    </div>
-                    <div className="space-y-2">
-                      {[5, 4, 3, 2, 1].map((rating) => (
-                        <div key={rating} className="flex items-center gap-2">
-                          <span className="text-sm w-8">{rating}★</span>
-                          <Progress
-                            value={rating === 5 ? 65 : rating === 4 ? 25 : rating === 3 ? 7 : rating === 2 ? 2 : 1}
-                            className="flex-1"
-                          />
-                          <span className="text-sm text-gray-600 w-8">
-                            {rating === 5
-                              ? "65%"
-                              : rating === 4
-                                ? "25%"
-                                : rating === 3
-                                  ? "7%"
-                                  : rating === 2
-                                    ? "2%"
-                                    : "1%"}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Individual Reviews */}
-              <div className="space-y-4">
-                {reviews.map((review) => (
-                  <Card key={review.id}>
-                    <CardContent className="p-6">
-                      <div className="flex items-start gap-4">
-                        <Avatar>
-                          <AvatarImage src={review.avatar || "/placeholder.svg"} />
-                          <AvatarFallback>{review.user[0]}</AvatarFallback>
-                        </Avatar>
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2 mb-2">
-                            <span className="font-medium">{review.user}</span>
-                            {review.verified && (
-                              <Badge className="bg-green-100 text-green-800 text-xs">Verified Purchase</Badge>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-2 mb-2">
-                            <div className="flex">
-                              {[...Array(5)].map((_, i) => (
-                                <Star
-                                  key={i}
-                                  className={`w-4 h-4 ${i < review.rating ? "text-yellow-400 fill-current" : "text-gray-300"}`}
-                                />
-                              ))}
-                            </div>
-                            <span className="text-sm text-gray-600">{review.date}</span>
-                          </div>
-                          <h4 className="font-medium mb-2">{review.title}</h4>
-                          <p className="text-gray-700 mb-3">{review.content}</p>
-                          <div className="flex items-center gap-4 text-sm text-gray-600">
-                            <button className="hover:text-blue-600">Helpful ({review.helpful})</button>
-                            <button className="hover:text-blue-600">Report</button>
-                          </div>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
+        {/* --- Related Lots Carousel --- */}
+        {relatedProducts.length > 0 && (
+          <div className="pt-10 border-t border-slate-200">
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <h2 className="text-xl font-bold text-slate-900 tracking-tight">Oportunidades Similares</h2>
+                <p className="text-xs text-slate-400 mt-0.5">{relatedProducts.length} lotes activos relacionados</p>
               </div>
-
-              <div className="text-center">
-                <Button variant="outline">Load More Reviews</Button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setCarouselIndex(i => Math.max(0, i - 1))}
+                  disabled={!canPrev}
+                  className={`w-9 h-9 rounded-full border flex items-center justify-center transition-all ${canPrev
+                    ? "border-slate-300 text-slate-600 hover:border-slate-900 hover:bg-slate-900 hover:text-white"
+                    : "border-slate-200 text-slate-300 cursor-not-allowed"
+                    }`}
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => setCarouselIndex(i => Math.min(relatedProducts.length - visibleCount, i + 1))}
+                  disabled={!canNext}
+                  className={`w-9 h-9 rounded-full border flex items-center justify-center transition-all ${canNext
+                    ? "border-slate-300 text-slate-600 hover:border-slate-900 hover:bg-slate-900 hover:text-white"
+                    : "border-slate-200 text-slate-300 cursor-not-allowed"
+                    }`}
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
               </div>
             </div>
-          </TabsContent>
-        </Tabs>
-      </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {visibleProducts.map(related => (
+                <LotCard key={related.id} product={related} />
+              ))}
+            </div>
+            {/* Dot indicators */}
+            {relatedProducts.length > visibleCount && (
+              <div className="flex justify-center gap-1.5 mt-6">
+                {Array.from({ length: relatedProducts.length - visibleCount + 1 }).map((_, i) => (
+                  <button
+                    key={i}
+                    onClick={() => setCarouselIndex(i)}
+                    className={`w-1.5 h-1.5 rounded-full transition-all ${i === carouselIndex ? "bg-slate-900 w-4" : "bg-slate-300 hover:bg-slate-400"
+                      }`}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+      </main>
     </div>
   )
 }
